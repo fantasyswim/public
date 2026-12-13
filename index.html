@@ -1,0 +1,725 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swim Fantasy League</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef5f8;--card:#fff;--ink:#0b2230;--mut:#5a7381;--line:#dbe7ed;--acc:#0077a8;--on:#fff;--soft:#e7f4f9;--warn:#a34d00}
+@media(prefers-color-scheme:dark){:root{--bg:#07131b;--card:#0f212c;--ink:#e8f3f8;--mut:#92abb9;--line:#223b49;--acc:#45c8ee;--on:#042030;--soft:#14303e;--warn:#ffb066}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:linear-gradient(135deg,#03293f,#05668d 60%,#0a93b5);color:#fff;padding:22px max(16px,calc(50% - 524px)) 0;position:relative}
+header:after{content:"";display:block;height:6px;margin:0 calc(50% - 50vw);background:repeating-linear-gradient(90deg,#ff5a4e 0 22px,#fff 22px 30px,#ffd23f 30px 52px,#fff 52px 60px)}
+h1,h2,.num{font-family:"Barlow Condensed",Inter,sans-serif;letter-spacing:.02em}
+h1{margin:0 0 12px;font-size:38px;line-height:1.1;text-transform:uppercase}
+nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:12px}
+nav button{background:rgba(255,255,255,.12);border-color:transparent;color:#fff;border-radius:99px;white-space:nowrap}
+nav button:hover{background:rgba(255,255,255,.25)}nav button.on{background:#fff;color:#03293f}
+main{max-width:1080px;margin:auto;padding:12px 16px 48px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0;overflow-x:auto;box-shadow:0 4px 18px rgba(3,41,63,.07)}
+h2{font-size:24px;margin:0 0 10px;text-transform:uppercase}h3{font-size:15px;margin:14px 0 6px}
+table{border-collapse:collapse;width:100%}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+td,th{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}tr:hover td{background:var(--soft)}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px;max-width:100%}
+input[type=checkbox]{accent-color:var(--acc)}textarea{width:100%;margin-bottom:8px}
+button{cursor:pointer;font-weight:600;background:var(--acc);border-color:var(--acc);color:var(--on)}button:hover{filter:brightness(1.1)}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+button.danger{background:#c62f2f;border-color:#c62f2f;color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.tiles .c{margin:0}.num{display:block;font-size:34px;line-height:1.1;color:var(--acc)}
+.auth{max-width:380px;margin:40px auto}.auth input,.auth button{width:100%;margin-bottom:10px}
+small,.m{color:var(--mut)}.w{color:var(--warn)}
+button{transition:transform .12s,filter .15s,background .2s}button:active{transform:scale(.96)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:9}
+body.busy:before{content:"";position:fixed;top:0;left:0;height:3px;width:100%;background:#ffd23f;animation:load 1s ease-in-out infinite;z-index:9}
+@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.ov{position:fixed;inset:0;background:rgba(3,20,32,.9);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.ovb{background:var(--card);border-radius:16px;max-width:780px;width:100%;padding:20px;max-height:100%;overflow:auto}
+.sb{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;text-align:center;margin:8px 0}
+.sb .num{font-size:46px}.sb .tn{font-weight:600}.sb>div:last-child .num{color:#ff5a4e}
+.lane{display:grid;grid-template-columns:minmax(90px,170px) 1fr minmax(80px,110px);gap:8px;align-items:center;margin:8px 0}
+.trk{height:16px;background:var(--soft);border-radius:99px;overflow:hidden}
+.bar{height:100%;width:0;border-radius:99px;background:var(--acc)}.bar.b{background:#ff5a4e}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><header><h1 id="title">Swim Fantasy League</h1><nav id="nav"></nav></header><main id="main">Loading…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+// ==== EDIT THESE TWO LINES (Supabase > Project Settings > API). The anon/publishable key is safe to publish. ====
+const SUPABASE_URL = "";   // the NEW project's URL
+const SUPABASE_KEY = "";   // the NEW project's publishable key
+
+//<core> parsing and scoring: no page or database access
+const uid=()=>Math.random().toString(36).slice(2,10);
+const norm=s=>(s||"").normalize("NFKC").toLowerCase().replace(/\s*,\s*/g,", ").replace(/\s+/g," ").trim();
+const cs=s=>{const m=/^(?:(\d+):)?(\d{1,2})\.(\d{1,2})$/.exec(s||"");if(!m||(m[1]&&+m[2]>59))return null;const v=(+(m[1]||0)*60+ +m[2])*100+ +m[3].padEnd(2,"0");return v>0?v:null};
+const fmt=v=>v==null?"":(v>=6000?Math.floor(v/6000)+":"+(v%6000/100).toFixed(2).padStart(5,"0"):(v/100).toFixed(2));
+const TIME=/^[xX]?(?:\d+:)?\d{1,2}\.\d{1,2}$/, STAT=/^[xX]?(DQ|DFS|SCR|NS|DNF|NT)$/;
+const HEAD=/^\(?\s*(?:#\s*|Event\s+)(\d+)\s+(.+?)\)?$/i;
+
+function parseHeading(text){
+  const m=HEAD.exec(text); if(!m)return null; const r=m[2];
+  const relay=/relay|\brly\b/i.test(r);
+  const stroke=/\b(medley|med)\.?\s*(relay|rly)/i.test(r)?"Medley Relay":relay&&/\b(free(style)?|fr)\b/i.test(r)?"Freestyle Relay":/div(ing|e)\b/i.test(r)?"Diving":
+    /\bI\.?M\b|individual medley|ind\.? medley/i.test(r)?"Individual Medley":/\b(free(style)?|fr)\b/i.test(r)?"Freestyle":/\b(back(stroke)?|bk)\b/i.test(r)?"Backstroke":
+    /\b(breast(stroke)?|br)\b/i.test(r)?"Breaststroke":/\b(butterfly|fly|fl)\b/i.test(r)?"Butterfly":"";
+  const d=/(\d+)\s*(?:(?:SC|LC)\s*)?(yards?|yds?|y\b|meters?|metres?|mtr|m\b|SC\b|LC\b)/i.exec(r);
+  return {num:+m[1],heading:text.replace(/^\(|\)$/g,""),gender:(/boys|girls|men|women|mixed/i.exec(r)||[""])[0],
+    distance:d?+d[1]:null,unit:d?(/^y/i.test(d[2])?"yards":"meters"):"",stroke,
+    type:stroke==="Diving"?"diving":relay?"relay":"individual",
+    division:(/junior varsity|\bJV\b|varsity|combined/i.exec(r)||[""])[0]};
+}
+// Relay roster lines look like "Last, First Last, First" (no numbers) or "1) Last, First 2) Last, First".
+// N commas = N names; each middle chunk is "<first name of previous> <last name of next>".
+function relayNames(t){
+  t=t.replace(/^r:[+-]?[\d.]+\s*/i,"");
+  if(/\d\)/.test(t))return t.split(/\s*\d\)\s*/).map(n=>n.replace(/\s+(FR|SO|JR|SR|\d{1,2})$/,"").trim()).filter(n=>n&&!/^r:/i.test(n));
+  const parts=t.split(/\s*,\s*/);if(parts.length<2)return [];
+  const out=[];let last=parts[0].trim();
+  for(let i=1;i<parts.length;i++){
+    const w=parts[i].trim().split(/\s+/);
+    if(i===parts.length-1){out.push(last+", "+w.join(" ").replace(/\s+(FR|SO|JR|SR|\d{1,2})$/,""));break}
+    let n=1;
+    if(w.length>2&&/^[A-Z]\.?$/.test(w[1]))n=2;                       // middle initial stays with first name
+    const first=w.slice(0,n).join(" ");
+    if(/^(FR|SO|JR|SR|\d{1,2})$/.test(w[n]||"")&&w.length>n+1)n++;     // grade printed between names
+    out.push(last+", "+first);last=w.slice(n).join(" ");
+  }
+  return out}
+const eventKey=e=>[({men:"boys",women:"girls"}[e.gender.toLowerCase()]||e.gender.toLowerCase()),e.distance,e.unit,e.stroke].join(" ");
+
+// words: [{x,x1,y,s}] with y increasing downward. Returns columns of lines, split at gutters no word crosses.
+function layout(words,width){
+  const heads=words.filter(w=>/^\(?(#\d*|Event)$|^\(?(#\s*\d+|Event\s+\d+)\b/i.test(w.s));
+  const starts=[];heads.map(w=>w.x).sort((a,b)=>a-b).forEach(x=>{if(!starts.length||x-starts[starts.length-1]>width*.2)starts.push(x)});
+  const rw=words.filter(w=>/^Results\b/i.test(w.s)&&w.y<110).sort((a,b)=>a.y-b.y)[0];
+  const top=rw?rw.y+4:heads.length?Math.min(...heads.map(w=>w.y))-4:0;
+  const cuts=starts.slice(1).map(x=>x-4);
+  const cols=[...Array(cuts.length+1)].map(()=>[]);
+  words.filter(w=>w.y>=top).forEach(w=>cols[cuts.filter(c=>w.x>=c).length].push(w));
+  return cols.map(ws=>{const lines=[];ws.sort((a,b)=>a.y-b.y||a.x-b.x).forEach(w=>{const l=lines[lines.length-1];
+    if(l&&Math.abs(w.y-l.y)<3)l.w.push(w);else lines.push({y:w.y,w:[w]})});
+    lines.forEach(l=>{l.w.sort((a,b)=>a.x-b.x);l.text=l.w.map(w=>w.s).join(" ").replace(/\s*\u03d0\s*/g,"f").replace(/\s+/g," ").trim()});return lines});
+}
+
+// Second layout: "Event #1 - 200 Medley Relay Men", columns Name / Team / Time / Score, "First Last" names,
+// relay swimmers listed one per line, and no unit in the event heading (the page header gives the pool).
+const STACKED=/^Event #\d+ - /;
+const SPLIT=/^(\(-?(?:\d+:)?\d{1,2}\.\d{2}\)|(?:\d+:)?\d{1,2}\.\d{2}|[–—-])$/;
+function parseStacked(pages){
+  const events=[],warnings=[],meta={name:"",date:""},MON="JanFebMarAprMayJunJulAugSepOctNovDec";
+  const STATUS={DQ:"disqualified",DFS:"declared_false_start",SCR:"scratched",NT:"no_time",NS:"no_show",DNF:"did_not_finish"};
+  let ev=null,res=null,unit="",nameX=0,teamX=0,timeX=0;
+  pages.forEach((pg,pi)=>{
+    if(!pg.words.length){warnings.push(`Page ${pi+1} has no selectable text (scanned?). It was NOT imported.`);return}
+    const lines=[];[...pg.words].sort((a,b)=>a.y-b.y).forEach(w=>{const l=lines[lines.length-1];if(l&&Math.abs(l.y-w.y)<3)l.w.push(w);else lines.push({y:w.y,w:[w]})});
+    let body=false;
+    lines.forEach((line,li)=>{
+      line.w.sort((a,b)=>a.x-b.x);const t=line.w.map(w=>w.s).join(" ").replace(/\s+/g," ").trim();
+      const d=/^([A-Z][a-z]{2})[a-z]* (\d{1,2}), (\d{4})/.exec(t);
+      if(!body&&d){if(!meta.date){meta.date=`${d[3]}-${String(MON.indexOf(d[1])/3+1).padStart(2,"0")}-${d[2].padStart(2,"0")}`;meta.name=li?lines[0].w.map(w=>w.s).join(" "):""}
+        const u=/\d+\s*(yards|met(?:er|re)s)/i.exec(t);if(u)unit=/^y/i.test(u[1])?"yards":"meters";return}
+      const h=/^Event #(\d+) - (\d+) (.+)$/.exec(t);
+      if(h){body=true;const num=+h[1];if(ev&&ev.num===num)return;res=null;ev=events.find(e=>e.num===num);
+        if(!ev){const p=parseHeading(`#${num} ${h[2]} ${h[3]}`);ev={...p,distance:+h[2],unit,id:uid(),results:[]};events.push(ev);
+          if(!ev.stroke||!unit)warnings.push(`Check event heading: ${t}`)}return}
+      if(!body||!ev)return;
+      if(/^Name\b.*\bTime\b/.test(t)){nameX=line.w[0].x;const at=k=>(line.w.find(w=>w.s.startsWith(k))||{x:0}).x;timeX=at("Time");teamX=at("Team");return}
+      if(/^Page \d+ of|\d{4}, \d{1,2}:\d{2}:\d{2}/.test(t))return;
+      const tok=t.split(" ");
+      if(tok.every(x=>SPLIT.test(x))){if(res)addSplits(tok,t);return}
+      const n=line.w.length,score=line.w[n-1],fin=line.w[n-2];
+      const f=fin?fin.s.replace(/^x/i,""):"",status=STATUS[f.toUpperCase()];
+      if(n>2&&fin.x>timeX-25&&/^(-|\d{1,3}(\.5)?)$/.test(score.s)&&(status||cs(f))){
+        const before=line.w.slice(0,n-2),place=before.filter(w=>w.x<nameX+30).map(w=>w.s).join("").replace("=","");
+        const rest=before.filter(w=>w.x>=nameX+30),text=a=>a.map(w=>w.s).join(" ");
+        res={id:uid(),place:/^\d+$/.test(place)?+place:null,code:null,seed:null,final:fin.s,points:score.s==="-"?null:+score.s,exh:/^x/i.test(fin.s),
+          status:status||"official",value:status?null:cs(f),detail:"",splits:[],page:pi+1,col:1,raw:t,warn:""};
+        if(ev.type==="relay"){const m=/^(.*?)\s+([A-F])$/.exec(text(rest));Object.assign(res,{team:m?m[1]:text(rest),relay:m?m[2]:"",members:[],legSum:0})}
+        else{const cut=teamX-5,isSplit=w=>w.s.split(" ").every(x=>SPLIT.test(x));
+          Object.assign(res,{name:text(rest.filter(w=>w.x<cut&&!isSplit(w))),grade:"",team:text(rest.filter(w=>w.x>=cut&&!isSplit(w)))});
+          const own=rest.filter(isSplit).flatMap(w=>w.s.split(" "));res.splits=own.map(x=>x.replace(/[()]/g,""));
+          if(!res.name||!res.team)res.warn="Could not separate name and team"}
+        ev.results.push(res);return}
+      if(res&&ev.type==="relay"){const k=tok.findIndex(x=>SPLIT.test(x));
+        if(k>0){res.members.push(tok.slice(0,k).join(" "));res.raw+=" | "+t;addSplits(tok.slice(k),"");return}}
+      warnings.push(`p${pi+1}: row not read: ${t}`);
+    });
+  });
+  // 200 relays print one running relay time per swimmer. Longer relays print several that restart at zero
+  // for each swimmer, so the earlier legs are added back to get running relay times.
+  function addSplits(tok,raw){
+    if(raw)res.raw+=" | "+raw;
+    if(ev.type!=="relay"){res.splits.push(...tok.map(x=>x.replace(/[()]/g,"")));return}
+    const leg=res.members.length-1,cum=tok.filter(x=>x[0]!=="(").map(cs).filter(Boolean);
+    if(leg<0||!cum.length)return;
+    const restarts=cum.length>1,first=restarts?cum[0]:cum[0]-res.legSum;
+    if(first<(ev.unit==="meters"?2000:1800)){(res.badLegs=res.badLegs||[]).push(leg);res.warn=`Impossible split for ${res.members[leg]} (${fmt(first)}): that leg is ignored`}
+    const run=cum.map(v=>restarts?res.legSum+v:v),all=run.map(fmt);res.splits.push(...all);res.legRaw=(res.legRaw||[]).concat(all);res.legSum=run[run.length-1];
+  }
+  events.forEach(e=>{if(e.type==="relay")e.results.forEach(r=>{delete r.legSum;if(r.status==="official"&&r.members.length!==4)r.warn=`Relay has ${r.members.length} of 4 names`})});
+  if(!events.some(e=>e.results.length))warnings.push("No completed results found. Heat sheets, psych sheets and entry lists are not supported.");
+  return {...meta,events,warnings};
+}
+
+// pages: [{words,width}]
+function parseMeet(pages){
+  if(pages.some(p=>p.words.some(w=>STACKED.test(w.s))))return parseStacked(pages);
+  const events=[],warnings=[];let meta={name:"",date:""},ev=null,res=null,hasSeed=false,hasPoints=false;
+  pages.forEach((pg,pi)=>{
+    if(!pg.words.length){warnings.push(`Page ${pi+1} has no selectable text (scanned?). It was NOT imported.`);return}
+    if(pi===0){const top=layout(pg.words.map(w=>({...w})),pg.width);const all=[...pg.words].sort((a,b)=>a.y-b.y);
+      const lines=[];all.forEach(w=>{const l=lines[lines.length-1];if(l&&Math.abs(l.y-w.y)<3)l.w.push(w);else lines.push({y:w.y,w:[w]})});
+      for(const l of lines.slice(0,8)){const t=l.w.sort((a,b)=>a.x-b.x).map(w=>w.s).join(" ");const d=/(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t);
+        if(d&&!/meet manager/i.test(t)){meta={name:t.slice(0,d.index).replace(/[-–\s]+$/,""),date:`${d[3]}-${d[1].padStart(2,"0")}-${d[2].padStart(2,"0")}`};break}}}
+    layout(pg.words,pg.width).forEach((lines,ci)=>{
+      for(const line of lines){
+        const t=line.text, h=parseHeading(t);
+        if(h){ev=events.find(e=>e.num===h.num&&e.gender===h.gender&&e.distance===h.distance&&e.stroke===h.stroke&&e.division===h.division);
+          if(!ev){ev={...h,id:uid(),results:[]};events.push(ev);if(!h.stroke||!h.distance)warnings.push(`Check event heading: ${t}`)}
+          res=null;continue}
+        if(/(Finals\s*(Time|Score))/i.test(t)){hasSeed=/seed/i.test(t);hasPoints=/points/i.test(t);continue}
+        if(!ev){continue}
+        if(/record\s*:|meet manager|^results\b|^page\s+\d/i.test(t))continue;
+        const tok=t.split(" ");
+        const isFin=x=>TIME.test(x)||(ev.type==="diving"&&/^[xX]?\d{2,3}\.\d{1,2}$/.test(x));
+        // main row: ends in [seed] final [points]
+        let end=tok.length,points=null;
+        if(hasPoints&&end>2&&/^\d{1,2}(\.5)?$/.test(tok[end-1])&&(isFin(tok[end-2])||STAT.test(tok[end-2]))){points=+tok[--end]}
+        const fin=tok[end-1];
+        const isRoster=/\d\)/.test(t)||(ev.type==="relay"&&(t.match(/,/g)||[]).length>0&&!TIME.test(fin));
+        const lead=/^r:[+-]?[\d.]+$/i.test(tok[0]),stok=lead?tok.slice(1):tok;
+        if(lead&&!stok.length&&res){res.raw+=" | "+t;continue}
+        const splitLine=stok.length>0&&stok.every(x=>/^\(?(?:\d+:)?\d{1,2}\.\d{2}\)?$/.test(x));
+        const main=!isRoster&&!splitLine&&tok.length>1&&(isFin(fin)||STAT.test(fin));
+        if(main){
+          end--;let seed=null;
+          if(hasSeed&&end>1&&(TIME.test(tok[end-1])||STAT.test(tok[end-1])))seed=tok[--end];
+          let rest=tok.slice(0,end),place=null,exh=/^x/i.test(fin);
+          if(rest[0]==="X"||rest[rest.length-1]==="X"){exh=true;rest=rest.filter(x=>x!=="X")}
+          if(/^(\d{1,3}|-{2,}|—)$/.test(rest[0])){const p=rest.shift();place=/^\d+$/.test(p)?+p:null}
+          let code=null;if(/^\d+-\d+-\d+$/.test(rest[0]))code=rest.shift();
+          const f=fin.replace(/^x/i,""),statusMap={DQ:"disqualified",DFS:"declared_false_start",SCR:"scratched",NT:"no_time",NS:"no_show",DNF:"did_not_finish"};
+          res={id:uid(),place,code,seed,final:fin,points,exh,status:statusMap[f.toUpperCase()]||"official",
+            value:statusMap[f.toUpperCase()]?null:ev.type==="diving"?Number(f):cs(f),detail:"",splits:[],page:pi+1,col:ci+1,raw:t,warn:""};
+          if(ev.type==="relay"){let label="";if(/^['"]?[A-F]['"]?$/.test(rest[rest.length-1]))label=rest.pop().replace(/['"]/g,"");
+            Object.assign(res,{team:rest.join(" "),relay:label,members:[]})}
+          else{const s=rest.join(" ");const g=/^(.+?,\s*.+?)\s+(FR|SO|JR|SR|\d{1,2})\s+(.+)$/.exec(s)||/^(.+?,\s*\S+(?:\s[A-Z]\.?)?)()\s+(.+)$/.exec(s);
+            Object.assign(res,g?{name:g[1],grade:g[2],team:g[3]}:{name:s,grade:"",team:""});
+            if(!g)res.warn="Could not separate name, grade and team"}
+          if(res.status==="official"&&res.value==null)res.warn="Unreadable result value";
+          ev.results.push(res);continue}
+        if(!res){if(TIME.test(fin))warnings.push(`p${pi+1}: row not attached: ${t}`);continue}
+        res.raw+=" | "+t;
+        if(splitLine){res.splits.push(...stok.map(x=>x.replace(/[()]/g,"")));if(ev.type==="relay")res.legRaw=(res.legRaw||[]).concat(stok)}
+        else if(ev.type==="relay"&&isRoster|| ev.type==="relay"&&t.includes(",")){
+          relayNames(t).forEach(n=>res.members.push(n))}
+        else if(res.status!=="official")res.detail=(res.detail+" "+t).trim();
+        else res.warn="Extra text under row: check the source";
+      }
+    });
+  });
+  events.forEach(e=>{if(e.type==="relay")e.results.forEach(r=>{if(r.members.length!==4)r.warn=`Relay has ${r.members.length} of 4 names`})});
+  if(!events.some(e=>e.results.length))warnings.push("No completed results found. Heat sheets, psych sheets and entry lists are not supported.");
+  return {...meta,events,warnings};
+}
+
+// Automatic matches: same name ignoring case, punctuation and "First Last" order, or a spelling the admin confirmed before.
+const nameKey=n=>{let x=norm(n);if(x.includes(",")){const [l,...f]=x.split(",");x=f.join(" ")+" "+l}return x.normalize("NFD").replace(/[^\p{L}\p{N}]/gu,"")};
+const spellings=a=>[a.name,...(a.aliases||[])];
+const matchAthlete=(name,list)=>{const n=nameKey(name),hit=list.filter(a=>spellings(a).some(x=>nameKey(x)===n));return n&&hit.length===1?hit[0].id:""};
+function distance(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
+// Near matches are only suggested; the admin has to confirm them.
+function suggest(name,list){const short=n=>nameKey(norm(n).replace(/\s[a-z]\.?$/,"")),n=short(name);if(!n)return null;
+  const best=list.map(a=>({a,d:Math.min(...spellings(a).map(x=>distance(n,short(x))))})).sort((x,y)=>x.d-y.d);
+  return best[0]&&best[0].d<=3&&(!best[1]||best[1].d>best[0].d)?best[0].a:null}
+const headKey=h=>norm(h).replace(/^(#\s*|event\s+)\d+\s*/,"");
+const pIdx=(L,p)=>L.periods.findIndex(x=>x.id===p);
+const baseOwner=(L,a)=>{const m=L.teams.find(t=>t.mgr===a);if(m)return m.id;const p=L.picks.find(p=>p.athlete===a);return p?p.team:null};
+// Trades are logged as moves {a,from,to,pi}. A move applies to periods at index >= pi, so earlier periods keep their original owner.
+const owner=(L,a,per)=>{const mv=(L.moves||[]).filter(m=>m.a===a&&(per==null||pIdx(L,per)>=m.pi));return mv.length?mv[mv.length-1].to:baseOwner(L,a)};
+const isMgr=(L,a)=>L.teams.some(t=>t.mgr===a);
+function points(L,ev,r){
+  const s=L.settings;
+  if(r.status!=="official"||r.value==null)return {p:0,why:r.status};
+  if(r.exh&&!s.exhibition)return {p:0,why:"exhibition excluded"};
+  if(ev.type==="diving"&&!s.diving)return {p:0,why:"diving excluded"};
+  const std=+(ev.type==="diving"?s.standards[eventKey(ev)]:cs(String(s.standards[eventKey(ev)]||""))||cs(s.standards[eventKey(ev)]+".0"));
+  if(!std)return {p:0,why:"UNSCORED: no standard for "+eventKey(ev)};
+  const ratio=ev.type==="diving"?r.value/std:std/r.value;
+  const p=Math.round(100*Math.pow(ratio,s.curve)*10)/10;
+  return {p,why:`100 × (${ev.type==="diving"?r.value+"/"+std:fmt(std)+"/"+fmt(r.value)})^${s.curve}`};
+}
+// Ledger is always derived from committed data, so recalculating can never double count.
+function ledger(L,meets,claims){
+  const rows=[],seen=new Set();
+  for(const m of meets){if(!m.period)continue;
+    for(const ev of m.events)for(const r of ev.results){
+      const key=[m.date,eventKey(ev),ev.num,ev.division,norm(r.name||r.team+r.relay),r.final,r.place,r.splits.join()].join("|");
+      if(seen.has(key))continue;seen.add(key);
+      const base=points(L,ev,r);
+      if(ev.type!=="relay"){const team=r.athlete&&owner(L,r.athlete,m.period);
+        if(team)rows.push({period:m.period,team,meet:m,ev,r,base:base.p,mult:1,final:base.p,why:base.why});continue}
+    }}
+  const seenFr=new Set();
+  for(const c of claims){const f=parseFr(c);if(!f||f.team!==c.team_id)continue;const per=claimPer(c,meets);if(!per)continue;
+    if(!weekOptions(meets).some(x=>x.key===f.key))continue;const dk=[per,f.team].join("|");if(seenFr.has(dk))continue;seenFr.add(dk);
+    const sc=frWeekScore(L,meets,per,f);if(!sc)continue;const {m,opt,e}=sc;
+    const ev={...opt,id:"fr:"+f.key,num:99,division:"",results:[],heading:opt.heading+" (fantasy relay)"};
+    const r={id:c.result_id,name:e.ok?"Fantasy relay: "+e.legs.map(x=>x.name).join(" / "):"Fantasy relay",team:"",relay:"",final:e.ok?fmt(e.total):"—",legs:e.legs||[],splits:[],status:"official",exh:false};
+    const b=e.ok?points(L,ev,{status:"official",value:e.total,exh:false}):{p:0,why:e.why};
+    const mm=opt.stroke==="Medley Relay"?(L.settings.medleyMult??1.1):1,base=Math.round(b.p*L.settings.relayScale*mm*10)/10,ok=e.ok&&L.settings.relays;
+    rows.push({period:per,team:f.team,meet:m,ev,r,base,mult:1,final:ok?base:0,
+      why:e.ok?(L.settings.relays?b.why+` × relay scale ${L.settings.relayScale}`+(mm!==1?` × medley bonus ${mm}`:""):"Relays are turned off"):"Not valid: "+e.why});}
+  if(L.settings.bestOnly){const best={};rows.forEach(x=>{if(x.ev.type!=="relay"){const k=x.period+x.r.athlete;if(!best[k]||x.final>best[k].final)best[k]=x}});
+    rows.forEach(x=>{if(x.ev.type!=="relay"&&best[x.period+x.r.athlete]!==x){x.final=0;x.why="Only best swim per period counts"}})}
+  return rows;
+}
+// ---- Fantasy relays: built from roster swimmers' recorded splits (never estimated from individual times)
+const gnorm=g=>({men:"boys",women:"girls"}[(g||"").toLowerCase()]||(g||"").toLowerCase());
+const LEGS={"Freestyle Relay":["Leg 1","Leg 2","Leg 3","Leg 4"],"Medley Relay":["Backstroke","Breaststroke","Butterfly","Freestyle"]};
+const an=(L,id)=>L.athletes.find(a=>a.id===id)?.name||"?";
+function relayOptions(m){const o={};m.events.forEach(ev=>{if(ev.type==="relay"&&ev.distance===200&&LEGS[ev.stroke]){const k=eventKey(ev);
+  if(!o[k])o[k]={key:k,gender:ev.gender,distance:200,unit:ev.unit,stroke:ev.stroke,type:"relay",heading:`${ev.gender} 200 ${ev.unit} ${ev.stroke}`.trim()}}});return Object.values(o)}
+// First-50 split of each of the 4 legs of one actual relay result, in centiseconds, or null if the recorded splits can't be read.
+function relayLegs(r,ev){
+  if(r.legOverride){const a=String(r.legOverride).split(/[\s,;]+/).filter(Boolean).map(cs);if(a.length===4&&a.every(Boolean))return a}
+  if(!ev.distance)return null;
+  const raw=r.legRaw||r.splits||[],cum=[],iv=[],run=a=>a.reduce((o,v)=>(o.push((o[o.length-1]||0)+v),o),[]);
+  raw.forEach(x=>{const m=/^\((.+)\)$/.exec(x);(m?iv:cum).push(cs(m?m[1]:x))});
+  const tries=[cum,iv.length?run(iv):[],run(cum.map(v=>v||0))];
+  for(const c of tries){
+    if(!c.length||c.length%4||c.some(v=>!v)||c.some((v,i)=>i&&v<=c[i-1]))continue;
+    if(r.value&&Math.abs(c[c.length-1]-r.value)>15)continue;
+    const k=c.length/4,s=ev.distance/4/k;if(50%s)continue;const per=50/s,out=[];
+    for(let i=0;i<4;i++){const end=i*k+per-1,st=i*k-1;if(end>=c.length)break;out.push(c[end]-(st>=0?c[st]:0))}
+    if(out.length===4&&out.every(v=>v>0))return out.map((v,i)=>r.badLegs?.includes(i)?null:v)}
+  return null}
+// pool[leg][athleteId] = {t,src}. Which actual relay a swimmer was on never matters.
+function splitPool(L,m,opt){
+  const g=gnorm(opt.gender),ex=r=>r.exh&&!L.settings.exhibition,free=opt.stroke==="Freestyle Relay",one={},out=free?[one,one,one,one]:[{},{},{},{}];
+  const evs=(type,dist,stroke)=>m.events.filter(e=>e.type===type&&gnorm(e.gender)===g&&e.unit===opt.unit&&e.distance===dist&&e.stroke===stroke);
+  const add=(o,id,t,src,rank)=>{if(!id||!t)return;const c=o[id];if(!c||rank<c.rank||rank===c.rank&&t<c.t)o[id]={t,src,rank}};
+  const swims=(ev,fn)=>ev.results.forEach(r=>{if(r.status!=="official"||ex(r)||!r.memberIds)return;const l=relayLegs(r,ev);if(l)r.memberIds.forEach((id,k)=>fn(id,k,l[k]))});
+  if(free){
+    evs("relay",200,"Freestyle Relay").forEach(ev=>swims(ev,(id,k,t)=>add(one,id,t,"200 free relay",0)));
+    evs("relay",400,"Freestyle Relay").forEach(ev=>swims(ev,(id,k,t)=>add(one,id,t,"50 split, 400 free relay",1)));
+    evs("individual",50,"Freestyle").forEach(ev=>ev.results.forEach(r=>{if(r.status==="official"&&!ex(r))add(one,r.athlete,r.value,"50 free",1)}));
+    evs("relay",200,"Medley Relay").forEach(ev=>swims(ev,(id,k,t)=>{if(k===3)add(one,id,t,"free leg, medley relay",2)}));
+  }else{
+    evs("relay",200,"Medley Relay").forEach(ev=>swims(ev,(id,k,t)=>add(out[k],id,t,"medley relay",0)));
+    evs("relay",200,"Freestyle Relay").forEach(ev=>swims(ev,(id,k,t)=>add(out[3],id,t,"200 free relay",1)));
+  }
+  return out
+}
+const frId=(team,key,ids)=>`fr|${team}|${key}|${ids.join(",")}`;
+// A lineup's key is "<gender> <stroke>" (e.g. "boys Freestyle Relay"). Older saves used "boys 200 Yards Freestyle Relay"; both read the same.
+const parseFr=c=>{const p=String(c.result_id||"").split("|");return p[0]==="fr"&&p.length===4?{team:p[1],key:p[2].replace(/^(\S+) 200 \S+ /,"$1 "),ids:p[3].split(",")}:null};
+// Lineups are saved against a scoring week ("wk:<periodId>"), before any meet exists. Older lineups pointed at a meet; its week is used.
+const claimPer=(c,meets)=>String(c.meet_id).startsWith("wk:")?String(c.meet_id).slice(3):(meets.find(x=>x.id===c.meet_id)||{}).period;
+const wkKey=o=>gnorm(o.gender)+" "+o.stroke;
+function weekOptions(meets){const unit=meets.flatMap(m=>m.events).find(e=>e.unit)?.unit||"Yards",o=[];
+  for(const g of ["Boys"])for(const stroke of ["Freestyle Relay","Medley Relay"])o.push({key:g.toLowerCase()+" "+stroke,gender:g,distance:200,unit,stroke,type:"relay",heading:`${g} 200 ${stroke}`});return o}
+// Lineups lock once the week is final or a meet has been imported into it (results are out).
+const weekLocked=(L,meets,pid)=>{const p=L.periods.find(x=>x.id===pid);return !p||!!p.final||meets.some(m=>m.period===pid)};
+// Score a saved lineup using the splits from the meet(s) assigned to its week. null = no meet yet (nothing to score).
+function frWeekScore(L,meets,per,f){let first=null;
+  for(const m of meets.filter(x=>x.period===per).sort((a,b)=>a.date.localeCompare(b.date))){
+    const opt=relayOptions(m).find(o=>wkKey(o)===f.key);if(!opt)continue;
+    const e=frScore(L,m,opt,f.team,f.ids);if(e.ok)return {m,opt,e};first=first||{m,opt,e}}
+  return first}
+function frScore(L,m,opt,team,ids){
+  if(ids.length!==4||ids.some(i=>!i))return {ok:false,why:"lineup incomplete"};
+  if(new Set(ids).size!==4)return {ok:false,why:"same swimmer used twice"};
+  const pool=splitPool(L,m,opt),legs=[];let fa=0;
+  for(let i=0;i<4;i++){const id=ids[i],name=an(L,id),o=owner(L,id,m.period);
+    if(o==null){if(++fa>1)return {ok:false,why:"only one free agent allowed per relay"}}
+    else if(o!==team)return {ok:false,why:name+" was not on this team's roster (or a free agent) for that period"};
+    const p=pool[i][id];if(!p)return {ok:false,why:`${name} has no recorded ${opt.stroke==="Medley Relay"?LEGS[opt.stroke][i].toLowerCase()+" ":""}split at this meet`};
+    legs.push({id,name,t:p.t,src:p.src})}
+  return {ok:true,total:legs.reduce((s,x)=>s+x.t,0),legs}}
+function standings(L,rows){
+  const t=L.teams.map(t=>({...t,w:0,l:0,t:0,pts:0}));
+  rows.forEach(r=>{const x=t.find(y=>y.id===r.team);if(x)x.pts+=r.final});
+  const total=(p,id)=>rows.filter(r=>r.period===p&&r.team===id).reduce((s,r)=>s+r.final,0);
+  L.matchups.forEach(m=>{if(!rows.some(r=>r.period===m.period)||!L.periods.find(p=>p.id===m.period)?.final)return;
+    const a=t.find(y=>y.id===m.a),b=t.find(y=>y.id===m.b);if(!a||!b)return;const d=Math.round((total(m.period,m.a)-total(m.period,m.b))*10);
+    if(d>0){a.w++;b.l++}else if(d<0){b.w++;a.l++}else{a.t++;b.t++}});
+  const pct=x=>(x.w+x.t/2)/((x.w+x.l+x.t)||1);
+  return t.sort((a,b)=>L.settings.tiebreak==="points"?b.pts-a.pts||pct(b)-pct(a):pct(b)-pct(a)||b.pts-a.pts);
+}
+const blank=()=>({name:"My Swim League",season:"2026-27",school:"",stage:"setup",athletes:[],picks:[],moves:[],periods:[],matchups:[],
+  teams:[1,2,3,4].map(i=>({id:"t"+i,name:"Team "+i,manager:"",mgr:""})),
+  settings:{snake:true,exhibition:false,diving:false,relays:true,bestOnly:false,curve:3,relayScale:1,medleyMult:1.1,faMult:0.9,maxSubs:1,minOwned:3,tiebreak:"winpct",confirmed:false,standards:{}}});
+//</core>
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+let db,me,L,ver,meets=[],claims=[],members=[],view="Home",draftImport=null,trades=[],tradesOff=false,relayDraft={},relayTeam="",relayWeek="",relayKind={},tradeDraft={from:"",to:"",give:[],get:[],note:"",drop:"",add:""},dropChecked=false,anim=null;
+// The league being viewed. EVERY query below is filtered by it (the head admin can read all leagues).
+let lid="",uidNow="",profile=null,joinCode="";
+const stored=()=>{try{return localStorage.getItem("swimLeague")||""}catch{return ""}};
+function openLeague(id){lid=id;try{localStorage.setItem("swimLeague",id)}catch{}
+  L=null;view="Home";draftImport=null;relayDraft={};relayKind={};relayWeek="";tradeDraft={from:"",to:"",give:[],get:[],note:"",drop:"",add:""};dropChecked=false;document.querySelector(".ov")?.remove();if(anim)anim.closed=true}
+const admin=()=>me.role==="admin";
+const aname=id=>L.athletes.find(a=>a.id===id)?.name||"?";
+const tname=id=>L.teams.find(t=>t.id===id)?.name||"Free agent";
+const opts=(list,sel,empty="—")=>`<option value="">${empty}</option>`+list.map(([v,t])=>`<option value="${esc(v)}"${v===sel?" selected":""}>${esc(t)}</option>`).join("");
+const pick=(i,k,list,v)=>`<select data-d="events.${i}.${k}">${opts(list.map(x=>[x,x]),list.find(x=>x.toLowerCase()===String(v).toLowerCase())||"")}</select>`;
+const hint=(name,id,path)=>{const a=!id&&suggest(name||"",L.athletes);return a?`<br><button data-a="suggest" data-p="${path}" data-id="${a.id}">Same as ${esc(a.name)}?</button>`:""};
+const athOpts=sel=>opts([...L.athletes].sort((a,b)=>a.name.localeCompare(b.name)).map(a=>[a.id,a.name]),sel,"unresolved");
+const table=(head,rows)=>`<table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+const card=(h,b)=>`<div class="c"><h2>${h}</h2>${b}</div>`;
+const check=({error})=>{if(error)throw error};
+function toast(msg){const t=document.createElement("div");t.className="toast";t.setAttribute("role","status");t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),5000)}
+
+async function load(){
+  const {data:{user}}=await db.auth.getUser();
+  if(!user)return authScreen();
+  uidNow=user.id;
+  const [pr,ml]=await Promise.all([db.from("profiles").select("*"),db.rpc("my_leagues")]);check(pr);check(ml);
+  profile=pr.data.find(x=>x.user_id===uidNow)||{};
+  if(!lid)lid=stored();
+  const here=ml.data.find(x=>x.id===lid);
+  if(!here||here.role==="pending"){lid="";L=null;return lobby(user,ml.data,pr.data)}
+  const m=await db.from("members").select("*").eq("league_id",lid);check(m);members=m.data;
+  me=members.find(x=>x.user_id===uidNow)||{user_id:uidNow,team_id:null};
+  if(profile.is_head)me={...me,role:"admin"};
+  const [l,e,c,tr]=await Promise.all([db.from("league").select("*").eq("id",lid).single(),db.from("meets").select("*").eq("league_id",lid),db.from("claims").select("*").eq("league_id",lid),db.from("trades").select("*").eq("league_id",lid).order("created_at",{ascending:false})]);
+  [l,e,c].forEach(check);trades=tr.error?[]:tr.data;tradesOff=!!tr.error;L={...blank(),...l.data.data};ver=l.data.version;joinCode=l.data.join_code;meets=e.data.map(x=>x.data).sort((a,b)=>b.date.localeCompare(a.date));claims=c.data;
+  render();
+  if(!dropChecked){dropChecked=true;maybeDrop()}
+}
+function lobby(user,list,people){
+  $("#title").textContent="Swim Fantasy Leagues";$("#nav").innerHTML=`<button data-a="signOut">Sign out</button>`;
+  // Keep anything already typed when the screen redraws.
+  const typed=id=>esc($("#"+id)?.value||"");
+  const name=typed("lname"),code=typed("jcode");
+  $("#main").innerHTML=card("Your leagues",`<p>Signed in as ${esc(uname(user.email))}.</p>`+(list.length?table(["League","Your role",""],list.map(x=>[esc(x.name),esc(x.role),x.role==="pending"?"<small>Waiting for the league admin</small>":`<button data-a="openLeague" data-id="${x.id}">Open</button>`])):"<p class=m>You are not in a league yet.</p>"))+
+    card("Join a league",`<input id="jcode" placeholder="invite code" autocapitalize="none" value="${code}"> <button data-a="joinLeague">Ask to join</button>`)+
+    card("Create a league",profile.is_head||profile.can_create?`<input id="lname" placeholder="league name" value="${name}"> <button data-a="createLeague">Create</button>`:"<p class=m>Ask the head admin to approve you first.</p>")+
+    (profile.is_head?card("Head admin: who can create leagues",table(["Account","Can create",""],people.filter(p=>p.user_id!==uidNow).map(p=>[esc(uname(p.email)),p.can_create?"Yes":"No",`<button data-a="setCreator" data-id="${p.user_id}" data-ok="${p.can_create?"":"1"}">${p.can_create?"Revoke":"Approve"}</button>`]))):"");
+}
+function authScreen(){$("#nav").innerHTML="";$("#main").innerHTML=`<div class="auth">`+card("Sign in",
+  `<input id="em" placeholder="username" autocomplete="username" autocapitalize="none"> <input id="pw" type="password" placeholder="password (6+ characters)" autocomplete="current-password"> <button data-a="signIn">Sign in</button> <button data-a="signUp">Create account</button>`)+`</div>`}
+// Supabase needs an email-shaped ID, so usernames get a fixed suffix. Real emails still work for older accounts.
+const DOMAIN="@users.noreply.github.com";
+const login=()=>{const u=$("#em").value.trim().toLowerCase();
+  if(!u.includes("@")&&!/^[a-z0-9._-]{3,30}$/.test(u))throw new Error("Username: 3 to 30 letters, numbers, dots, dashes or underscores, no spaces.");
+  return {email:u.includes("@")?u:u+DOMAIN,password:$("#pw").value}};
+const uname=e=>String(e??"").replace(DOMAIN,"");
+async function save(){
+  const r=await db.from("league").update({data:L,version:ver+1}).eq("id",lid).eq("version",ver).select();check(r);
+  if(!r.data.length)throw new Error("Someone else changed the league. Reloaded; please redo your change.");ver++;
+}
+
+const views={
+Home(){const rows=ledger(L,meets,claims),st=standings(L,rows);
+  const alerts=[];if(!L.settings.confirmed)alerts.push("Admin has not confirmed the scoring rules.");
+  meets.forEach(m=>{const u=m.events.flatMap(e=>e.results).filter(r=>r.review).length;if(u)alerts.push(`${m.name}: ${u} rows need review`);if(!m.period)alerts.push(`${m.name}: no scoring period, so it does not score`)});
+  if(rows.some(r=>r.why.startsWith("UNSCORED")))alerts.push("Some results are unscored: add event standards in Settings.");
+  const tiles=[["Swimmers",L.athletes.filter(a=>a.active!==false).length],["Meets",meets.length],["Draft picks",L.picks.length+"/"+L.teams.length*10],["Leader",st[0]&&st[0].pts>0?esc(st[0].name):"—"]];
+  return `<div class="tiles">${tiles.map(([k,v])=>`<div class="c"><small>${k}</small><span class="num">${v}</span></div>`).join("")}</div>`+card(`${esc(L.name)} · ${esc(L.season)}`,`<p>Stage: <b>${L.stage}</b>. Latest meet: ${esc(meets[0]?.name||"none")} ${meets.some(m=>m.period)?`<button data-a="replay">▶ Replay latest results</button>`:""}</p>${alerts.map(a=>`<p class="w">⚠ ${esc(a)}</p>`).join("")}`)+
+  card("Standings",table(["#","Team","W","L","T","Points"],st.map((t,i)=>[i+1,esc(t.name),t.w,t.l,t.t,t.pts.toFixed(1)]))+`<small>Order: ${L.settings.tiebreak==="points"?"total points, then win %":"win %, then total points (changeable default)"}. Matchups count once a period is marked final.</small>`)+
+  card("Top performances",table(["Swimmer / relay","Event","Result","Pts"],[...rows].sort((a,b)=>b.final-a.final).slice(0,10).map(x=>[esc(x.r.name||x.r.team+" "+x.r.relay),esc(x.ev.heading),esc(x.r.final),x.final])))},
+Teams(){const rows=ledger(L,meets,claims);return L.teams.map(t=>{const mine=rows.filter(r=>r.team===t.id),picks=L.picks.filter(p=>p.team===t.id),ros=L.athletes.filter(a=>a.id!==t.mgr&&owner(L,a.id)===t.id);
+  const sum=a=>mine.filter(r=>r.r.athlete===a).reduce((s,r)=>s+r.final,0).toFixed(1);
+  return card(`${esc(t.name)} <small>${esc(t.manager)}</small>`,table(["Slot","Swimmer","Points"],[["★ Manager",esc(t.mgr?aname(t.mgr):"not set"),sum(t.mgr)],...[...Array(Math.max(10,ros.length))].map((_,i)=>["Roster "+(i+1),ros[i]?esc(ros[i].name):"<span class=m>empty</span>",ros[i]?sum(ros[i].id):""])])+
+  `<h3>Relays</h3>`+table(["Event","Time","Points"],mine.filter(r=>r.ev.type==="relay").map(r=>[esc(r.ev.heading)+"<br><small>"+esc(r.r.name)+"</small>",esc(r.r.final),`${r.base} × ${r.mult} = ${r.final}`])))}).join("")},
+Swimmers(){const rows=ledger(L,meets,claims);return card("Swimmers",`<input data-filter placeholder="Filter by name, grade, event, 'free agent'…">`+table(["Swimmer","Grade","Owner","Results"],L.athletes.map(a=>{
+  const o=owner(L,a.id),res=meets.flatMap(m=>m.events.flatMap(ev=>ev.results.filter(r=>r.athlete===a.id||r.memberIds?.includes(a.id)).map(r=>{
+    const s=rows.find(x=>x.r===r);return `${esc(m.date)} ${esc(ev.heading)}: ${esc(r.final)}${ev.type==="relay"?" (relay)":""}${s?` → ${s.final} pts <small>${esc(s.why)}</small>`:""}`})));
+  return [esc(a.name)+(a.active===false?" <small>(inactive)</small>":""),esc(a.grade),esc(o?tname(o)+(L.teams.some(t=>t.mgr===a.id)?" ★":""):"Free agent"),res.length?`<details><summary>${res.length}: latest ${res[0]}</summary>${res.join("<br>")}</details>`:"none yet"]})))},
+Draft(){const n=L.picks.length,N=L.teams.length,i=n%N,turn=L.teams[L.settings.snake&&Math.floor(n/N)%2?N-1-i:i];
+  const free=L.athletes.filter(a=>a.active!==false&&!owner(L,a.id));const can=L.stage==="draft"&&n<N*10&&(admin()||me.team_id===turn.id);
+  return card("Draft room",`<p>${L.stage!=="draft"?"Draft is not active.":n>=N*10?"All rosters are full.":`Pick ${n+1}, round ${Math.floor(n/N)+1}: <b>${esc(turn.name)}</b>`}</p><button data-a="reload">Refresh</button>
+  ${admin()?`<button data-a="startDraft">Start draft</button> <button data-a="pauseDraft">Pause</button> <button data-a="undo">Undo last pick</button> <button data-a="endDraft">Finish draft</button>`:""}
+  <p><input data-filter placeholder="Search available swimmers"></p>`+table(["Available","Grade",""],free.map(a=>[esc(a.name),esc(a.grade),can?`<button data-a="pick" data-id="${a.id}">Draft</button>`:""])))+
+  card("Pick history",table(["#","Round","Team","Swimmer","When"],L.picks.map((p,k)=>[k+1,Math.floor(k/N)+1,esc(tname(p.team)),esc(aname(p.athlete)),new Date(p.at).toLocaleString()])))},
+Trades(){
+  if(tradesOff)return card("Trades","<p>Trading is not set up yet. The league admin needs to run <b>trades.sql</b> once in the Supabase SQL editor, then reload this page.</p>");
+  const {from,to}=tradeSides(),mgrOK=!!me.team_id&&(me.role==="manager"||admin()),d=tradeDraft,mineT=L.teams.filter(t=>t.id===me.team_id);
+  const names=ids=>(ids||[]).map(i=>esc(aname(i))).join(", ");
+  const box=(side,a)=>`<div><label><input type="checkbox" data-tg="${side}|${a.id}"${d[side].includes(a.id)?" checked":""}> ${esc(a.name)} <small>${esc(a.grade||"")}</small></label></div>`;
+  const none="<small>No tradable swimmers</small>";
+  let h=card("Propose a trade",L.stage!=="active"?"<p>Trades open once the draft is finished.</p>":!mgrOK||!from?"<p>Only a manager assigned to a team can send trade requests, and only with their own team's swimmers.</p>":
+   `<p>Your team <b>${esc(tname(from))}</b> trades with <select data-c="tto">${opts(L.teams.filter(t=>t.id!==from).map(t=>[t.id,t.name]),to,"—")}</select></p>
+   <div class="two"><div><h3>You send</h3>${tradable(from).map(a=>box("give",a)).join("")||none}</div><div><h3>You receive</h3>${tradable(to).map(a=>box("get",a)).join("")||none}</div></div>
+   <p><small>Any number for any number (1-for-3, 2-for-2, ...). Manager-slot swimmers can't be traded. Points already scored stay with the team that owned the swimmer; a trade counts from the next unfinished scoring period.</small></p>
+   <p><input data-c="tnote" size="40" placeholder="Note (optional)" value="${esc(d.note)}"> <button data-a="sendTrade">Send request</button></p>`);
+  const fas=L.athletes.filter(a=>a.active!==false&&!isMgr(L,a.id)&&owner(L,a.id)==null),mine=tradable(me.team_id||""),fd=tradeDraft;
+  h+=card("Sign a free agent",!L.settings.faSigning?"<p>Permanent free-agent signings are turned off. Free agents can still be used on your weekly relay.</p>":
+    L.stage!=="active"||!mgrOK?"<p>Only team managers can sign free agents, once the draft is finished.</p>":
+    `<p>Drop <select data-c="fadrop">${opts(mine.map(a=>[a.id,a.name]),fd.drop||"","—")}</select> and sign <select data-c="faadd">${opts(fas.map(a=>[a.id,a.name]),fd.add||"","—")}</select> <button data-a="signFA">Sign</button></p>
+    <p><small>The dropped swimmer becomes a free agent. The signed swimmer is yours exclusively from the next scoring period that has no results yet, and is removed from every other team's relay lineup. Your own lineup loses the swimmer you drop.</small></p>`);
+  const row=x=>[esc(new Date(x.created_at).toLocaleDateString()),esc(tname(x.from_team)),names(x.give_ids),esc(tname(x.to_team)),names(x.get_ids),esc(x.note||"")];
+  const pend=trades.filter(x=>x.status==="pending"),done=trades.filter(x=>x.status!=="pending");
+  h+=card("Open requests",pend.length?table(["Sent","From","Sends","To","Sends","Note",""],pend.map(x=>[...row(x),
+    (mgrOK&&me.team_id===x.to_team?`<button data-a="respondTrade" data-act="accept" data-id="${x.id}">Accept</button> <button class="danger" data-a="respondTrade" data-act="decline" data-id="${x.id}">Decline</button> `:"")+
+    (mgrOK&&me.team_id===x.from_team?`<button class="danger" data-a="respondTrade" data-act="cancel" data-id="${x.id}">Cancel</button>`:"")])):"<p class=m>None</p>");
+  return h+card("Trade history",done.length?table(["Sent","From","Sends","To","Sends","Note","Result"],done.map(x=>[...row(x),esc(x.status)])):"<p class=m>None yet</p>")},
+Relays(){
+  const can=(me.role==="manager"||admin())&&!!me.team_id,tid=me.team_id||"";
+  if(!L.periods.length)return card("Fantasy relays","<p class=m>The admin has not created any scoring weeks yet.</p>");
+  const wk=L.periods.find(p=>p.id===relayWeek)||L.periods.find(p=>!weekLocked(L,meets,p.id))||L.periods[0],locked=weekLocked(L,meets,wk.id),editable=can&&tid&&!locked;
+  const rows=ledger(L,meets,claims),mu=L.matchups.find(x=>x.period===wk.id&&(x.a===tid||x.b===tid)),opp=mu&&(mu.a===tid?mu.b:mu.a);
+  const roster=L.athletes.filter(a=>a.active!==false&&(owner(L,a.id,wk.id)===tid||owner(L,a.id,wk.id)==null)),isFA=id=>owner(L,id,wk.id)==null,myClaim=opt=>claims.find(c=>claimPer(c,meets)===wk.id&&c.team_id===tid&&parseFr(c)?.key===opt.key);
+  let h=card("Fantasy relays",`<p><small>Pick the week, then build your relays <b>before the meet</b>. Choose four swimmers from your roster for each relay (for the medley, one per stroke). Lineups lock when the week's meet results are imported. Afterwards each swimmer's time is the split they actually swam at that meet: <b>free relay</b> uses a 200 free relay split, otherwise their 50 split from a 400 free relay, their 50 free, or a freestyle medley-relay leg; <b>medley relay</b> uses the stroke leg they swam. Splits are never estimated. A swimmer with no recorded split makes the lineup score 0. Scored with the relay formula × relay scale. You can only build for your own team, and other teams' lineups stay hidden until the week locks.</small></p>
+    <p>Week <select data-c="rweek">${opts(L.periods.map(p=>[p.id,p.name]),wk.id,"—")}</select>`+""+`</p>
+    <p>${locked?`<span class=w>${wk.final?"Final":"Results are in"}: lineups for ${esc(wk.name)} are locked.</span>`:`<b>${esc(wk.name)}</b> is open for lineups.`}${opp?` Matchup: ${esc(tname(tid))} vs ${esc(tname(opp))}.`:""}</p>`+(tid?"":"<p class=m>You are not on a team yet.</p>"));
+  const mm=L.settings.medleyMult??1.1,mine=weekOptions(meets).map(o=>({o,claim:myClaim(o)})),kindK=wk.id+"|"+tid,
+    kind=relayKind[kindK]||mine.find(x=>x.claim)?.o.stroke||"Freestyle Relay",saved0=mine.find(x=>x.claim);
+  h+=card(`${esc(wk.name)} relay${tid?" · "+esc(tname(tid)):""}`,!tid?"<p class=m>No team.</p>":`<p><small>Your team swims <b>one</b> relay this week. You may use <b>one free agent</b> on it; free agents can be on every team's relay at once, until a team signs one permanently (then they leave everyone else's lineup). The medley is worth ×${mm} compared with the free relay. Saving a lineup replaces any other relay you saved for this week.</small></p>
+    <p>Relay <select data-c="rkind" data-k="${esc(kindK)}" ${editable?"":"disabled"}>${opts([["Freestyle Relay","200 Free relay"],["Medley Relay","200 Medley relay (×"+mm+" points)"]],kind,"—")}</select>${saved0&&saved0.o.stroke!==kind?` <small>Saved: ${esc(saved0.o.heading)}, switching and saving replaces it.</small>`:""}</p>`+weekOptions(meets).filter(o=>o.stroke===kind).map(opt=>{
+    const key=[wk.id,opt.key,tid].join("|"),claim=myClaim(opt),saved=claim?parseFr(claim).ids.map(i=>locked||roster.some(a=>a.id===i)?i:""):["","","",""],cur=relayDraft[key]||saved,sc=claim&&frWeekScore(L,meets,wk.id,parseFr(claim));
+    const body=LEGS[opt.stroke].map((lab,i)=>[lab,editable?`<select data-fr="${esc(key)}|${i}">${opts(roster.filter(a=>!cur.some((x,j)=>j!==i&&x===a.id)&&!(isFA(a.id)&&cur.some((x,j)=>j!==i&&x&&isFA(x)))).map(a=>[a.id,a.name+(isFA(a.id)?" (free agent)":"")]),cur[i],"choose swimmer")}</select>`:esc(cur[i]?aname(cur[i]):"—"),sc&&sc.e.legs?fmt(sc.e.legs[i]?.t):""]);
+    const filled=cur.every(Boolean),same=claim&&JSON.stringify(cur)===JSON.stringify(saved);
+    let sum=!filled?"<small>Pick four swimmers.</small>":same?"<small>Saved ✓ · waiting for results</small>":"<small>Not saved yet</small>";
+    if(sc){const pv=sc.e.ok&&points(L,sc.opt,{status:"official",value:sc.e.total,exh:false}),f=opt.stroke==="Medley Relay"?mm:1;sum=sc.e.ok?`<b>${fmt(sc.e.total)}</b> → ${pv.p?Math.round(pv.p*L.settings.relayScale*f*10)/10+" pts":`<span class=w>${esc(pv.why)}</span>`}`:`<span class=w>${esc(sc.e.why)}</span>`}
+    else if(locked&&!claim)sum="<small>No lineup was saved.</small>";
+    return `<h3>${esc(opt.heading)}</h3>`+table(["Leg","Swimmer",sc?"Split":""],body)+`<p>${sum}</p>`+(editable?`<button data-a="saveRelay" data-k="${esc(key)}">Save lineup</button> <button class="danger" data-a="clearRelay" data-k="${esc(key)}">Clear</button>`:"")}).join("<hr>"));
+  const all=claims.map(c=>({c,f:parseFr(c),per:claimPer(c,meets)})).filter(x=>x.f&&x.per&&(x.f.team===me.team_id||weekLocked(L,meets,x.per)));
+  return h+card("All fantasy relays",all.length?table(["Week","Team","Relay","Swimmers","Time","Pts"],all.map(({f,per})=>{
+    const r=rows.find(x=>x.period===per&&x.team===f.team&&x.ev.id==="fr:"+f.key),o=weekOptions(meets).find(o=>o.key===f.key);
+    return [esc(L.periods.find(p=>p.id===per)?.name||"?"),esc(tname(f.team)),esc(o?o.heading:f.key),esc(f.ids.map(aname).join(", ")),r?esc(r.r.final):"<small>pending</small>",r?r.final:""]})):"<p class=m>No lineups saved yet.</p>")},
+Matchups(){const rows=ledger(L,meets,claims);return L.periods.map(p=>card(`${esc(p.name)} <small>${p.final?"final":"in progress"}</small>`,L.matchups.filter(m=>m.period===p.id).map(m=>{
+  const side=id=>{const x=rows.filter(r=>r.period===p.id&&r.team===id),s=x.reduce((a,r)=>a+r.final,0);return {s,html:`<h3>${esc(tname(id))}: ${s.toFixed(1)}</h3>`+table(["Who","Event","Result","Points","Why"],x.map(r=>[esc(r.r.name||r.r.team+" "+r.r.relay),esc(r.ev.heading),esc(r.r.final),r.mult===1?r.final:`${r.base} × ${r.mult} = ${r.final}`,`<small>${esc(r.why)} · rules v${esc(L.settings.version||1)}</small>`]))}};
+  const a=side(m.a),b=side(m.b);return `<p><b>${a.s===b.s?(p.final?"Tie":"Level"):esc(tname(a.s>b.s?m.a:m.b))+(p.final?" wins":" leads")}</b></p>${a.html}${b.html}`}).join("<hr>")||"No pairings"))
+  .join("")||card("Matchups","The admin has not created scoring periods yet.")},
+Import(){let h=card("Import completed results",`<input type="file" accept="application/pdf" data-c="file"> <small>Results PDFs with selectable text only. One at a time.</small>`);
+  const d=draftImport;
+  if(d)h+=card("Review before saving",`${d.warnings.map(w=>`<p class="w">⚠ ${esc(w)}</p>`).join("")}
+  <p>Name <input data-d="name" value="${esc(d.name)}"> Date <input type="date" data-d="date" value="${esc(d.date)}"> Period <select data-d="period">${opts(L.periods.map(p=>[p.id,p.name]),d.period,"none yet")}</select></p>
+  <p><small>Blank athlete = not credited to anyone. Other schools can stay unresolved. Fix anything wrong here; the original row stays visible. To change rosters, finish this import or add swimmers first (then re-run matching).</small></p><button data-a="rematch">Re-run matching</button>`+
+  d.events.map((ev,i)=>`<h3>${esc(ev.heading)}</h3>Gender ${pick(i,"gender",["Boys","Girls","Men","Women","Mixed"],ev.gender)} Distance <input size="5" data-d="events.${i}.distance" value="${esc(ev.distance??"")}"> ${pick(i,"unit",["yards","meters"],ev.unit)} ${pick(i,"stroke",ev.type==="relay"?["Medley Relay","Freestyle Relay"]:ev.type==="diving"?["Diving"]:["Freestyle","Backstroke","Breaststroke","Butterfly","Individual Medley"],ev.stroke)} Division <input size="10" data-d="events.${i}.division" value="${esc(ev.division)}">`+
+  table(["Pl","Name / relay","School","Result","Status","Athlete match","Source"],ev.results.map((r,j)=>{const p=`events.${i}.results.${j}`,inp=(k,s)=>`<input size="${s}" data-d="${p}.${k}" value="${esc(r[k]??"")}">`;
+    return [inp("place",2),ev.type==="relay"?inp("relay",2)+(r.members||[]).concat(["","","",""]).slice(0,4).map((n,k)=>`<br><input size="18" data-d="${p}.members.${k}" value="${esc(n)}">`).join(""):inp("name",18),inp("team",8),inp("final",8),
+      `<select data-d="${p}.status">${["official","disqualified","declared_false_start","scratched","no_time","no_show","did_not_finish"].map(s=>`<option${s===r.status?" selected":""}>${s}</option>`).join("")}</select><br><label><input type="checkbox" data-d="${p}.exh"${r.exh?" checked":""}>exh</label>`,
+      ev.type==="relay"?[0,1,2,3].map(k=>`<select data-d="${p}.memberIds.${k}">${athOpts(r.memberIds[k])}</select>${hint(r.members[k],r.memberIds[k],p+".memberIds."+k)}`).join("<br>"):`<select data-d="${p}.athlete">${athOpts(r.athlete)}</select>${hint(r.name,r.athlete,p+".athlete")}`,
+      `<small>p${r.page} c${r.col}: ${esc(r.raw)}</small>${ev.type==="relay"?`<div><small>${(()=>{const l=relayLegs(r,ev);return l?"50 splits read: "+l.map(fmt).join(", "):"<span class=w>Could not read leg splits.</span> Type them:"})()}</small> <input size="22" data-d="${p}.legOverride" placeholder="override: 21.4, 22.1, 21.9, 22.3" value="${esc(r.legOverride||"")}"></div>`:""}${r.warn?`<div class=w>${esc(r.warn)}</div>`:""}`]}))).join("")+`<p><button data-a="commit">Save meet</button> <button data-a="cancel">Discard</button></p>`);
+  return h+card("Saved meets",table(["Meet","Date","Period",""],meets.map(m=>[esc(m.name),esc(m.date),`<select data-c="period" data-id="${m.id}">${opts(L.periods.map(p=>[p.id,p.name]),m.period,"none")}</select>`,`<button data-a="editMeet" data-id="${m.id}">Correct</button> <button data-a="delMeet" data-id="${m.id}">Delete</button>`])))},
+Setup(){const s=L.settings,f=(k,v,sz=14)=>`<input size="${sz}" data-l="${k}" value="${esc(v)}">`,box=k=>`<input type="checkbox" data-l="settings.${k}"${s[k]?" checked":""}>`;
+  const keys=[...new Set([...Object.keys(s.standards),...meets.flatMap(m=>m.events.map(eventKey))])].sort();
+  return card("League",`<p>Invite code: <b>${esc(joinCode)}</b> <small>Friends enter this to ask to join; you then set their role below.</small></p>Name ${f("name",L.name)} Season ${f("season",L.season,8)} School label as printed ${f("school",L.school)}<p>Stage <select data-l="stage">${["setup","draft","active","completed"].map(x=>`<option${x===L.stage?" selected":""}>${x}</option>`).join("")}</select></p>`)+
+  card("Accounts",table(["Account","Role","Team",""],members.map(m=>[esc(uname(m.email)),`<select data-c="role" data-id="${m.user_id}"${m.user_id===me.user_id?" disabled":""}>${["pending","viewer","manager","admin"].map(x=>`<option${x===m.role?" selected":""}>${x}</option>`).join("")}</select>`,`<select data-c="team" data-id="${m.user_id}">${opts(L.teams.map(t=>[t.id,t.name]),m.team_id)}</select>`,m.user_id===me.user_id?"":`<button class="danger" data-a="removeAccount" data-id="${m.user_id}">Remove</button>`])))+
+  card("Teams (draft order is top to bottom)",table(["Team","Manager name","Manager's swimmer",""],L.teams.map((t,i)=>[f(`teams.${i}.name`,t.name),f(`teams.${i}.manager`,t.manager),`<select data-l="teams.${i}.mgr">${athOpts(t.mgr)}</select>`,i?`<button data-a="up" data-id="${i}">↑</button>`:""])))+
+  card("Swimmers",`<textarea id="bulk" rows="4" placeholder="One per line:  Last, First | grade"></textarea><button data-a="addSwimmers">Add</button>`+table(["Name","Grade","Active","Other spellings (separate with ;)",""],L.athletes.map((a,i)=>[f(`athletes.${i}.name`,a.name,22),f(`athletes.${i}.grade`,a.grade||"",4),`<input type="checkbox" data-l="athletes.${i}.active"${a.active!==false?" checked":""}>`,`<input size="24" data-al="${i}" value="${esc((a.aliases||[]).join("; "))}">`,`<button class="danger" data-a="removeSwimmer" data-id="${a.id}">Remove</button>`])))+
+  card("Scoring periods and matchups",L.periods.map((p,i)=>`<p>${f(`periods.${i}.name`,p.name)} final <input type="checkbox" data-l="periods.${i}.final"${p.final?" checked":""}></p>`+L.matchups.map((m,j)=>m.period!==p.id?"":`<p><select data-l="matchups.${j}.a">${opts(L.teams.map(t=>[t.id,t.name]),m.a)}</select> vs <select data-l="matchups.${j}.b">${opts(L.teams.map(t=>[t.id,t.name]),m.b)}</select> <button data-a="delMatch" data-id="${j}">×</button></p>`).join("")+`<button data-a="addMatch" data-id="${p.id}">Add matchup</button>`).join("")+`<p><button data-a="addPeriod">Add period</button></p>`)+
+  card("Scoring rules",`<p>Points = 100 × (standard ÷ time)<sup>curve</sup> (diving: score ÷ standard). A swim equal to the standard earns 100. These starting values are placeholders for you to approve.</p>
+  <p>Curve ${f("settings.curve",s.curve,4)} Relay scale ${f("settings.relayScale",s.relayScale,4)} Medley relay bonus ×${f("settings.medleyMult",s.medleyMult??1.1,4)}</p>
+  <p>${box("faSigning")} free agents can be signed permanently (add/drop) ${box("snake")} snake draft ${box("exhibition")} exhibition counts ${box("diving")} diving counts ${box("relays")} relays count ${box("bestOnly")} only best individual swim per period</p>
+  <p>Tie-break <select data-l="settings.tiebreak"><option value="winpct">win % then points</option><option value="points"${s.tiebreak==="points"?" selected":""}>points then win %</option></select></p>
+  <p><button data-a="loadStd">Load recommended boys standards (25-yard)</button></p><h3>Event standards (time like 52.50 or 1:55.00; events appear after you import)</h3>`+table(["Event","Standard"],keys.map(k=>[esc(k),`<input data-std="${esc(k)}" value="${esc(s.standards[k]||"")}">`]))+`<p>New event key <input id="newkey" placeholder="boys 50 yards Freestyle"> <button data-a="addKey">Add</button></p>
+  <label>${box("confirmed")} I approve these scoring and relay rules (required to draft or go active)</label>`)+
+  card("Backup and audit",`<button data-a="backup">Download backup</button> <button data-a="audit">Show last 50 changes</button><div id="log"></div>`)+
+  card("Delete league",`<p>Permanently erases this league: swimmers, teams, draft, meets, claims, trades and memberships. Logins and other leagues are not affected. Download a backup first.</p><button class="danger" data-a="deleteLeague">Delete league</button>`)}
+};
+function render(){
+  const tabs=Object.keys(views).filter(v=>admin()||!["Import","Setup"].includes(v));
+  $("#title").textContent=L.name;
+  $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t}" class="${t===view?"on":""}">${t}</button>`).join("")+`<button data-a="switchLeague">My leagues</button><button data-a="signOut">Sign out</button>`;
+  $("#main").innerHTML=views[view]();
+}
+const setPath=(o,p,v)=>{const k=p.split("."),last=k.pop();k.reduce((a,x)=>a[x],o)[last]=v};
+function rematch(d){d.events.forEach(ev=>{const known=(L.eventNames||{})[headKey(ev.heading)];if(known&&known.type===ev.type&&!ev.fixed)Object.assign(ev,known);ev.results.forEach(r=>{
+  const ours=!L.school||norm(r.team)===norm(L.school);
+  if(ev.type==="relay"){r.memberIds=r.memberIds||[];[0,1,2,3].forEach(k=>r.memberIds[k]=r.memberIds[k]||(ours&&r.members[k]?matchAthlete(r.members[k],L.athletes):""))}
+  else r.athlete=r.athlete||(ours?matchAthlete(r.name,L.athletes):"")})})}
+function remember(d){const learn=(id,name)=>{const a=L.athletes.find(a=>a.id===id);if(a&&name&&!spellings(a).some(x=>nameKey(x)===nameKey(name)))(a.aliases=a.aliases||[]).push(name)};
+  d.events.forEach(ev=>{if(ev.fixed){L.eventNames=L.eventNames||{};L.eventNames[headKey(ev.heading)]={gender:ev.gender,distance:ev.distance,unit:ev.unit,stroke:ev.stroke,type:ev.type}}
+    ev.results.forEach(r=>ev.type==="relay"?r.memberIds.forEach((id,k)=>learn(id,r.members[k])):learn(r.athlete,r.name))})}
+async function readPdf(file){
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const buf=await file.arrayBuffer();
+  const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",buf))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(meets.some(m=>m.hash===hash))throw new Error("This exact file was already imported. Use Correct on the saved meet.");
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise,pages=[];
+  for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
+    pages.push({width:vp.width,words:tc.items.filter(t=>t.str.trim()).map(t=>{const [x,y]=vp.convertToViewportPoint(t.transform[4],t.transform[5]);return {x,y,s:t.str.trim()}})})}
+  const d={...parseMeet(pages),id:uid(),hash,period:"",pages:pdf.numPages,file:file.name};
+  if(meets.some(m=>m.date===d.date&&norm(m.name)===norm(d.name)))d.warnings.push("A meet with this name and date already exists. Check this is not a repeat.");
+  if(!d.events.some(e=>e.results.length))throw new Error(d.warnings.join(" "));
+  rematch(d);return d;
+}
+const tradable=t=>L.athletes.filter(a=>a.active!==false&&!isMgr(L,a.id)&&owner(L,a.id)===t);
+function tradeSides(){const mineT=L.teams.filter(t=>t.id===me.team_id),from=mineT.find(t=>t.id===tradeDraft.from)?.id||mineT[0]?.id||"",others=L.teams.filter(t=>t.id!==from),to=others.find(t=>t.id===tradeDraft.to)?.id||others[0]?.id||"";return {from,to}}
+// ---- Results-drop animation: each individual event in order, then all relays as one final event
+const sl=(A,ms)=>new Promise(r=>{if(A.skip||A.closed)return r();setTimeout(r,matchMedia("(prefers-reduced-motion:reduce)").matches?Math.min(ms,100):ms)});
+const seenKey=()=>"swimSeen:"+lid+":"+me.user_id;
+function dropQueue(){let seen=null;try{seen=JSON.parse(localStorage.getItem(seenKey())||"null")}catch{}
+  const scoring=meets.filter(m=>m.period&&m.events.some(e=>e.results.length)).sort((a,b)=>a.date.localeCompare(b.date));
+  return seen?scoring.filter(m=>!seen.includes(m.id)):scoring.slice(-1)}
+function markSeen(ms){try{const s=new Set(JSON.parse(localStorage.getItem(seenKey())||"[]"));ms.forEach(m=>s.add(m.id));localStorage.setItem(seenKey(),JSON.stringify([...s]))}catch{}}
+async function maybeDrop(){const fresh=dropQueue();if(!fresh.length)return;
+  try{const rows=ledger(L,meets,claims);
+    for(const m of fresh){const mus=L.matchups.filter(x=>x.period===m.period&&x.a&&x.b);if(!mus.length)continue;
+      await playMeet(m,mus,mus.find(x=>x.a===me.team_id||x.b===me.team_id)||mus[0],rows)}}
+  finally{markSeen(fresh)}}
+async function replayLatest(){const m=meets.find(m=>m.period&&m.events.some(e=>e.results.length));if(!m)return toast("No scored meets yet.");
+  const mus=L.matchups.filter(x=>x.period===m.period&&x.a&&x.b);if(!mus.length)return toast("No matchup exists for that scoring period yet.");
+  await playMeet(m,mus,mus.find(x=>x.a===me.team_id||x.b===me.team_id)||mus[0],ledger(L,meets,claims))}
+function playMeet(m,mus,mu,rows){return new Promise(done=>{
+  document.querySelector(".ov")?.remove();if(anim)anim.closed=true;
+  const mine=rows.filter(x=>x.meet.id===m.id&&(x.team===mu.a||x.team===mu.b)&&(x.final>0||x.r.status!=="official")&&!/^Only best/.test(x.why));
+  const by=new Map();mine.filter(x=>x.ev.type!=="relay").forEach(x=>{if(!by.has(x.ev))by.set(x.ev,[]);by.get(x.ev).push(x)});
+  const steps=[...by.entries()].sort((p,q)=>p[0].num-q[0].num).map(([ev,xs])=>({title:ev.heading,xs}));
+  const rel=mine.filter(x=>x.ev.type==="relay");if(rel.length)steps.push({title:"Relays",xs:rel});
+  if(!steps.length)return done();
+  const A={skip:false,closed:false};anim=A;
+  const sum=(t,xs)=>xs.filter(x=>x.team===t).reduce((s,x)=>s+x.final,0),fin={a:sum(mu.a,mine),b:sum(mu.b,mine)},tot={a:0,b:0};
+  const el=document.createElement("div");el.className="ov";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","Results from "+m.name);
+  el.innerHTML=`<div class="ovb"><small>${esc(m.name)} · ${esc(m.date)}</small>
+   <div class="sb"><div><div class="tn">${esc(tname(mu.a))}</div><span class="num" id="sa">0.0</span></div><div class="num">VS</div><div><div class="tn">${esc(tname(mu.b))}</div><span class="num" id="sb">0.0</span></div></div>
+   <h2 id="evh">Get ready…</h2><div id="lanes"></div><p id="evr" aria-live="polite"></p>
+   <p>${mus.length>1?`<select id="mus" aria-label="Matchup">${mus.map((x,i)=>`<option value="${i}"${x===mu?" selected":""}>${esc(tname(x.a))} vs ${esc(tname(x.b))}</option>`).join("")}</select> `:""}<button id="skip">Skip</button> <button id="cls">Close</button></p></div>`;
+  document.body.append(el);const q=s=>el.querySelector(s);
+  const onKey=e=>{if(e.key==="Escape")close()};
+  const close=()=>{A.closed=true;if(anim===A)anim=null;el.remove();document.removeEventListener("keydown",onKey);done()};
+  document.addEventListener("keydown",onKey);q("#cls").onclick=close;q("#skip").onclick=()=>{A.skip=true};q("#cls").focus();
+  const sel=q("#mus");if(sel)sel.onchange=()=>{A.closed=true;if(anim===A)anim=null;el.remove();document.removeEventListener("keydown",onKey);playMeet(m,mus,mus[+sel.value],rows).then(done)};
+  const setT=()=>{q("#sa").textContent=tot.a.toFixed(1);q("#sb").textContent=tot.b.toFixed(1)},bump=id=>q(id).animate([{transform:"scale(1.25)"},{transform:"none"}],{duration:300});
+  const speed=x=>x.r.value?(x.ev.type==="diving"?x.r.value:1/x.r.value):0;
+  (async()=>{
+    await sl(A,700);
+    for(const st of steps){if(A.skip||A.closed)break;
+      q("#evh").textContent=st.title;q("#evr").textContent="";
+      const best=new Map();st.xs.forEach(x=>{const sp=speed(x);if(sp>(best.get(x.ev)||0))best.set(x.ev,sp)});
+      const lanes=[...st.xs].sort((p,r)=>speed(r)-speed(p)),label=x=>x.ev.type==="relay"?x.ev.stroke.replace(" Relay"," relay"):x.r.name;
+      q("#lanes").innerHTML=lanes.map(x=>`<div class="lane"><span>${esc(label(x))}<br><small>${esc(tname(x.team))}</small></span><div class="trk"><div class="bar${x.team===mu.a?"":" b"}"></div></div><span class="lt"></span></div>`).join("");
+      void q("#lanes").offsetWidth;
+      const bars=[...q("#lanes").querySelectorAll(".bar")];let longest=1800;
+      lanes.forEach((x,i)=>{const sp=speed(x),rl=sp?sp/best.get(x.ev):0,dur=rl?Math.min(3200,1800/rl):300;longest=Math.max(longest,dur);
+        bars[i].style.transition=`width ${dur}ms cubic-bezier(.3,.6,.4,1)`;bars[i].style.width=rl?"100%":"6%"});
+      await sl(A,longest+300);if(A.closed)return;
+      [...q("#lanes").querySelectorAll(".lt")].forEach((n,i)=>{n.textContent=`${lanes[i].r.final} · +${lanes[i].final}`});
+      const sa=sum(mu.a,st.xs),sb=sum(mu.b,st.xs);tot.a+=sa;tot.b+=sb;setT();bump(sa>=sb?"#sa":"#sb");
+      q("#evr").textContent=sa===sb?`Dead even: ${sa.toFixed(1)} each`:`${tname(sa>sb?mu.a:mu.b)} wins the event ${Math.max(sa,sb).toFixed(1)}–${Math.min(sa,sb).toFixed(1)}`;
+      await sl(A,1500)}
+    if(A.closed)return;
+    tot.a=fin.a;tot.b=fin.b;setT();q("#lanes").innerHTML="";q("#skip").hidden=true;q("#evh").textContent="Final";
+    q("#evr").textContent=(fin.a===fin.b?"Dead heat":`${tname(fin.a>fin.b?mu.a:mu.b)} win this meet`)+" · this meet only; the weekly matchup also counts any other meets in the period."})()})}
+const actions={
+  signIn:async()=>{check(await db.auth.signInWithPassword(login()))},
+  signUp:async()=>{const r=await db.auth.signUp(login());check(r);if(!r.data.session)toast("Turn off Confirm email in Supabase, then delete this user there and sign up again.")},
+  signOut:async()=>{await db.auth.signOut();openLeague("")},
+  openLeague:b=>openLeague(b.dataset.id),
+  switchLeague:()=>openLeague(""),
+  joinLeague:async()=>{check(await db.rpc("join_league",{p_code:$("#jcode").value}));$("#jcode").value="";toast("Request sent. The league admin needs to approve you.")},
+  createLeague:async()=>{const name=$("#lname").value.trim();if(!name)throw new Error("Enter a league name.");const r=await db.rpc("create_league",{p_data:{...blank(),name}});check(r);$("#lname").value="";openLeague(r.data)},
+  setCreator:async b=>check(await db.rpc("set_creator",{target:b.dataset.id,allowed:!!b.dataset.ok})),
+  reload:()=>{},
+  pick:async b=>{if(confirm(`Draft ${aname(b.dataset.id)}?`))check(await db.rpc("make_pick",{lg:lid,athlete:b.dataset.id}))},
+  startDraft:async()=>{if(!L.settings.confirmed)throw new Error("Approve the scoring rules in Setup first.");
+    const m=L.teams.map(t=>t.mgr);if(m.some(x=>!x)||new Set(m).size!==m.length)throw new Error("Give every team a different manager swimmer first.");
+    if(L.athletes.filter(a=>a.active!==false).length<L.teams.length*11)throw new Error("Not enough active swimmers for full rosters.");L.stage="draft";await save()},
+  pauseDraft:async()=>{L.stage="setup";await save()},
+  endDraft:async()=>{if(L.picks.length<L.teams.length*10&&!confirm("Rosters are not full. End early?"))return;L.stage="active";await save()},
+  undo:async()=>{if(L.picks.length&&confirm("Reverse the last pick?")){L.picks.pop();await save()}},
+  up:async b=>{if(L.picks.length)throw new Error("Draft order is locked once picks exist.");const i=+b.dataset.id;[L.teams[i-1],L.teams[i]]=[L.teams[i],L.teams[i-1]];await save()},
+  addSwimmers:async()=>{$("#bulk").value.split("\n").forEach(l=>{const [name,grade=""]=l.split("|").map(s=>s.trim());if(name&&!L.athletes.some(a=>norm(a.name)===norm(name)))L.athletes.push({id:uid(),name,grade,active:true})});await save()},
+  addPeriod:async()=>{L.periods.push({id:uid(),name:"Week "+(L.periods.length+1),final:false});await save()},
+  addMatch:async b=>{L.matchups.push({period:b.dataset.id,a:"",b:""});await save()},
+  delMatch:async b=>{L.matchups.splice(+b.dataset.id,1);await save()},
+  addKey:async()=>{const k=$("#newkey").value.trim();if(k){L.settings.standards[k]="";await save()}},
+  saveRelay:async b=>{const [pid,key,tid]=b.dataset.k.split("|");
+    if(weekLocked(L,meets,pid))throw new Error("This week's lineups are locked (results are in or the week is final).");
+    if(!me.team_id||me.team_id!==tid)throw new Error("You can only build your own team's relays.");
+    const opt=weekOptions(meets).find(o=>o.key===key);if(!opt)throw new Error("Unknown relay.");
+    const old=claims.filter(c=>claimPer(c,meets)===pid&&c.team_id===tid&&parseFr(c)),ids=relayDraft[b.dataset.k]||(old.find(c=>parseFr(c).key===key)?parseFr(old.find(c=>parseFr(c).key===key)).ids:[]);
+    if(ids.length!==4||ids.some(i=>!i))throw new Error("Pick all four swimmers.");
+    if(new Set(ids).size!==4)throw new Error("The same swimmer is used twice.");
+    const bad=ids.find(i=>{const o=owner(L,i,pid);return o!=null&&o!==tid});if(bad)throw new Error(aname(bad)+" is not on this team's roster.");
+    if(ids.filter(i=>owner(L,i,pid)==null).length>1)throw new Error("Only one free agent is allowed per relay.");
+    for(const c of old)check(await db.from("claims").delete().eq("league_id",lid).eq("meet_id",c.meet_id).eq("result_id",c.result_id));
+    check(await db.from("claims").insert({league_id:lid,meet_id:"wk:"+pid,result_id:frId(tid,key,ids),team_id:tid}));delete relayDraft[b.dataset.k];toast("Lineup saved")},
+  clearRelay:async b=>{const [pid,key,tid]=b.dataset.k.split("|");
+    if(weekLocked(L,meets,pid))throw new Error("This week's lineups are locked.");
+    if(!me.team_id||me.team_id!==tid)throw new Error("You can only change your own team's relays.");
+    for(const c of claims.filter(c=>claimPer(c,meets)===pid&&c.team_id===tid&&parseFr(c)?.key===key))check(await db.from("claims").delete().eq("league_id",lid).eq("meet_id",c.meet_id).eq("result_id",c.result_id));
+    delete relayDraft[b.dataset.k]},
+  sendTrade:async()=>{const {from,to}=tradeSides(),d=tradeDraft;
+    if(!me.team_id||from!==me.team_id)throw new Error("You can only trade your own team's swimmers.");
+    const give=d.give.filter(i=>tradable(from).some(a=>a.id===i)),get=d.get.filter(i=>tradable(to).some(a=>a.id===i));
+    if(!from||!to||!give.length||!get.length)throw new Error("Pick at least one swimmer on each side.");
+    check(await db.rpc("propose_trade",{lg:lid,p_from:from,p_to:to,p_give:give,p_get:get,p_note:d.note||""}));tradeDraft={from,to,give:[],get:[],note:""};toast("Trade request sent")},
+  signFA:async()=>{const d=tradeDraft;
+    if(!L.settings.faSigning)throw new Error("Free-agent signings are turned off.");
+    if(!me.team_id||me.role!=="manager"&&!admin())throw new Error("Only a team manager can sign free agents.");
+    if(!d.add||!d.drop)throw new Error("Pick a swimmer to drop and a free agent to sign.");
+    if(!confirm(`Drop ${aname(d.drop)} and sign ${aname(d.add)} permanently?`))return;
+    check(await db.rpc("sign_free_agent",{lg:lid,p_team:me.team_id,p_add:d.add,p_drop:d.drop}));tradeDraft.add="";tradeDraft.drop="";toast("Signed "+aname(d.add))},
+  respondTrade:async b=>{const act=b.dataset.act;
+    if(!confirm(`${act==="accept"?"Accept":act==="decline"?"Decline":"Cancel"} this trade?`))return;
+    check(await db.rpc("respond_trade",{lg:lid,p_id:b.dataset.id,p_act:act}));toast("Trade "+({accept:"accepted",decline:"declined",cancel:"cancelled"}[act]))},
+  replay:()=>{replayLatest()},
+  suggest:b=>setPath(draftImport,b.dataset.p,b.dataset.id),
+  rematch:()=>rematch(draftImport),
+  cancel:()=>{draftImport=null},
+  editMeet:b=>{draftImport=structuredClone(meets.find(m=>m.id===b.dataset.id));scrollTo(0,0)},
+  delMeet:async b=>{if(confirm("Delete this meet, its scores and relay claims?"))check(await db.from("meets").delete().eq("league_id",lid).eq("id",b.dataset.id))},
+  commit:async()=>{const d=structuredClone(draftImport);if(!d.date||!d.name)throw new Error("Enter the meet name and date.");
+    d.events.forEach(ev=>ev.results.forEach(r=>{const f=String(r.final).replace(/^x/i,"");
+      r.value=r.status!=="official"?null:ev.type==="diving"?Number(f)||null:cs(f);
+      if(r.status==="official"&&!r.value)throw new Error(`Bad result "${r.final}" in ${ev.heading}. Fix it or change its status.`);
+      r.place=r.place===""||r.place==null?null:+r.place;
+      const ours=!L.school||norm(r.team)===norm(L.school);
+      r.review=!!r.warn&&!r.reviewed||ours&&(ev.type==="relay"?r.memberIds.some(x=>!x):!r.athlete)}));
+    check(await db.from("meets").upsert({league_id:lid,id:d.id,file_hash:d.hash,data:d},{onConflict:"league_id,id"}));remember(d);await save();draftImport=null;toast("Meet saved")},
+  loadStd:async()=>{const s=L.settings.standards;
+    [["50","Freestyle","22.50"],["100","Freestyle","49.50"],["200","Freestyle","1:49.00"],["500","Freestyle","4:55.00"],["100","Backstroke","55.50"],["100","Breaststroke","1:02.00"],["100","Butterfly","54.00"],["200","Individual Medley","2:02.00"],["200","Medley Relay","1:40.00"],["200","Freestyle Relay","1:30.00"],["400","Freestyle Relay","3:20.00"]]
+    .forEach(([d,st,t])=>{const k=`boys ${d} yards ${st}`;if(!s[k])s[k]=t});
+    L.settings.version=(L.settings.version||1)+1;await save()},
+  removeAccount:async b=>{const m=members.find(m=>m.user_id===b.dataset.id);if(!confirm(`Remove "${uname(m.email)}" from this league?`))return;
+    check(await db.rpc("remove_member",{lg:lid,target:m.user_id}));toast("Removed from league")},
+  removeSwimmer:async b=>{const a=L.athletes.find(x=>x.id===b.dataset.id),id=a.id;
+    const picks=L.picks.filter(p=>p.athlete===id).length,mgr=L.teams.filter(t=>t.mgr===id).length;
+    const hit=meets.filter(m=>m.events.some(e=>e.results.some(r=>r.athlete===id||(r.memberIds||[]).includes(id))));
+    if(!confirm(`Permanently remove ${a.name}?\n`+(mgr?"They are a manager slot: that slot will be emptied.\n":"")+(picks?"Their draft pick will be deleted"+(L.stage==="draft"?" and later picks will shift up a turn":"")+".\n":"")+(hit.length?`Their results in ${hit.length} meet(s) stay but become unmatched.\n`:"")+"This cannot be undone."))return;
+    for(const m of hit){m.events.forEach(e=>e.results.forEach(r=>{if(r.athlete===id)r.athlete="";if(r.memberIds)r.memberIds=r.memberIds.map(x=>x===id?"":x);if(r.athlete===""||(r.memberIds||[]).includes(""))r.review=true}));
+      check(await db.from("meets").update({data:m}).eq("league_id",lid).eq("id",m.id))}
+    L.athletes=L.athletes.filter(x=>x.id!==id);L.picks=L.picks.filter(p=>p.athlete!==id);L.moves=(L.moves||[]).filter(m=>m.a!==id);L.teams.forEach(t=>{if(t.mgr===id)t.mgr=""});
+    await save();toast(a.name+" removed")},
+  deleteLeague:async()=>{if(prompt(`This cannot be undone. Type the league name to delete it:\n${L.name}`)!==L.name){toast("Nothing was deleted.");return}
+    check(await db.rpc("delete_league",{lg:lid}));openLeague("");toast("League deleted.")},
+  backup:()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({league:L,meets,claims},null,1)],{type:"application/json"}));a.download="swim-league-backup.json";a.click()},
+  audit:async()=>{const r=await db.from("audit").select("*").eq("league_id",lid).order("id",{ascending:false}).limit(50);check(r);
+    $("#log").innerHTML=table(["When","Who","What","Before / after"],r.data.map(x=>[new Date(x.at).toLocaleString(),esc(uname(members.find(m=>m.user_id===x.user_id)?.email)),esc(x.what),`<details><summary>view</summary><small>${esc(JSON.stringify(x.before))}<hr>${esc(JSON.stringify(x.after))}</small></details>`]))}
+};
+async function run(fn,reload=true){document.body.classList.add("busy");try{await fn();if(reload)await load()}catch(e){toast(e.message);await load()}finally{document.body.classList.remove("busy")}}
+// Pick up other people's draft picks and claims without a manual refresh.
+let seen="";
+setInterval(async()=>{if(!db||!L||document.hidden||!["Home","Teams","Draft","Trades","Relays","Matchups"].includes(view)||document.body.classList.contains("busy")||!lid)return;
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$("[data-filter]")?.value||$("details[open]"))return;
+  const [l,c,m,tr]=await Promise.all([db.from("league").select("version").eq("id",lid),db.from("claims").select("*").eq("league_id",lid),db.from("meets").select("id").eq("league_id",lid),db.from("trades").select("id,status").eq("league_id",lid)]);
+  if(l.error||c.error||m.error)return;const now=JSON.stringify([l.data,c.data,m.data,tr.error?[]:tr.data]);if(seen&&now!==seen)await load();seen=now},5000);
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.v){view=b.dataset.v;render();$("#main").animate([{opacity:0,transform:"translateY(8px)"},{opacity:1,transform:"none"}],180);scrollTo({top:0,behavior:"smooth"});run(()=>{});return}
+  const a=b.dataset.a;if(a)run(()=>actions[a](b),!["audit","backup"].includes(a))});
+document.addEventListener("input",e=>{if(e.target.matches("[data-filter]")){const q=e.target.value.toLowerCase();e.target.closest(".c").querySelectorAll("tr").forEach((r,i)=>r.hidden=i>0&&!r.textContent.toLowerCase().includes(q))}});
+document.addEventListener("change",e=>{const t=e.target,v=t.type==="checkbox"?t.checked:t.value,ds=t.dataset;
+  if(ds.d){setPath(draftImport,ds.d,v);const em=/^events\.(\d+)\.(gender|distance|unit|stroke)$/.exec(ds.d);if(em){const ev=draftImport.events[em[1]];ev.fixed=true;if(em[2]==="distance")ev.distance=+v||null}const m=/^(events\.\d+\.results\.\d+)\./.exec(ds.d);if(m)setPath(draftImport,m[1]+".reviewed",true);return}
+  if(ds.fr){const p=ds.fr.split("|"),k=p.slice(0,3).join("|"),old=claims.find(c=>claimPer(c,meets)===p[0]&&c.team_id===p[2]&&parseFr(c)?.key===p[1]),n=[...(relayDraft[k]||(old?parseFr(old).ids:["","","",""]))];n[+p[3]]=v;relayDraft[k]=n;render();return}
+  if(ds.c==="rteam"){relayTeam=v;render();return}
+  if(ds.c==="rkind"){relayKind[ds.k]=v;render();return}
+  if(ds.c==="rweek"){relayWeek=v;render();return}
+  if(ds.c==="tfrom"){tradeDraft.from=v;tradeDraft.give=[];tradeDraft.get=[];tradeDraft.to="";render();return}
+  if(ds.c==="tto"){tradeDraft.to=v;tradeDraft.get=[];render();return}
+  if(ds.c==="fadrop"){tradeDraft.drop=v;return}
+  if(ds.c==="faadd"){tradeDraft.add=v;return}
+  if(ds.c==="tnote"){tradeDraft.note=v;return}
+  if(ds.tg){const [side,id]=ds.tg.split("|"),a=tradeDraft[side];tradeDraft[side]=t.checked?[...new Set([...a,id])]:a.filter(x=>x!==id);return}
+  if(ds.c==="file"){run(async()=>{draftImport=await readPdf(t.files[0])});return}
+  if(ds.c==="period")run(async()=>{const m={...meets.find(m=>m.id===ds.id),period:v};check(await db.from("meets").update({data:m}).eq("league_id",lid).eq("id",m.id))});
+  if(ds.c==="role"||ds.c==="team")run(async()=>check(await db.from("members").update({[ds.c==="role"?"role":"team_id"]:v||null}).eq("league_id",lid).eq("user_id",ds.id)));
+  if(ds.al!==undefined)run(async()=>{L.athletes[ds.al].aliases=v.split(";").map(x=>x.trim()).filter(Boolean);await save()});
+  if(ds.std!==undefined)run(async()=>{L.settings.standards[ds.std]=v.trim();L.settings.version=(L.settings.version||1)+1;await save()});
+  if(ds.l)run(async()=>{const num=/settings\.(curve|relayScale|medleyMult|faMult|maxSubs|minOwned)$/.test(ds.l);
+    if(num&&!(v!==""&&+v>=0))throw new Error("Enter a number.");
+    if(ds.l==="stage"&&["draft","active"].includes(v)&&!L.settings.confirmed)throw new Error("Approve the scoring rules first.");
+    if(/\.mgr$/.test(ds.l)&&v&&(L.picks.some(p=>p.athlete===v)||L.teams.some(x=>x.mgr===v)))throw new Error("That swimmer already has a team.");
+    setPath(L,ds.l,num?+v:v);if(ds.l.startsWith("settings."))L.settings.version=(L.settings.version||1)+1;await save()});
+});
+if(!SUPABASE_URL||!SUPABASE_KEY)$("#main").innerHTML=card("One-time setup needed","Open index.html and fill in SUPABASE_URL and SUPABASE_KEY. Steps are in the notes that came with these files.");
+else{db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")setTimeout(authScreen)});run(()=>{})}
+</script></body></html>
